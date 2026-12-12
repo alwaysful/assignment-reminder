@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "outDir": ".test-build",
+    "rootDir": ".",
+    "module": "commonjs",
+    "moduleResolution": "node10",
+    "target": "es2022",
+    "strict": true,
+    "skipLibCheck": true,
+    "types": [
+      "node"
+    ],
+    "ignoreDeprecations": "6.0"
+  },
+  "files": [
+    "src/scheduler.ts",
+    "src/model.ts",
+    "src/importer.ts",
+    "src/ai-pure.ts", "src/sample.ts",
+    "test/scheduler.test.ts"
+  ]
+}
