@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { plan, freshState, acknowledge, snooze, advance, HOUR, MIN, DAY, BOMB_ZONE } from '../src/scheduler';
 import { importJson, parseDueString } from '../src/importer';
-import { emptyData, suggestNext } from '../src/model';
+import { emptyData, suggestNext, repeatDues } from '../src/model';
 import { addSample, removeSample, hasSample } from '../src/sample';
 
 const now = new Date(2026, 11, 12, 9, 0).getTime();
@@ -142,4 +142,12 @@ test('예시 데이터: 넣기/지우기, 실제 데이터는 유지', () => {
   const cleaned = removeSample(withS);
   assert.ok(!hasSample(cleaned));
   assert.deepEqual(cleaned.assignments.map((a) => a.title), ['진짜 과제']);
+});
+
+test('반복: 매일·매주·매달(말일 처리)', () => {
+  const d = (s: string) => new Date(s).getTime();
+  const f = (t: number) => { const x = new Date(t); return `${x.getMonth() + 1}/${x.getDate()} ${x.getHours()}:${x.getMinutes()}`; };
+  assert.deepEqual(repeatDues(d('2026-12-30T23:59:00'), 3, 'day').map(f), ['12/30 23:59', '12/31 23:59', '1/1 23:59']);
+  assert.deepEqual(repeatDues(d('2026-12-25T18:00:00'), 2, 'week').map(f), ['12/25 18:0', '1/1 18:0']);
+  assert.deepEqual(repeatDues(d('2027-01-31T23:59:00'), 4, 'month').map(f), ['1/31 23:59', '2/28 23:59', '3/31 23:59', '4/30 23:59']);
 });

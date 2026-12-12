@@ -3,7 +3,7 @@ import { Alert, Modal, Pressable, ScrollView, Text, TextInput, View } from 'reac
 import { Assignment, Subject } from '../model';
 import { DAY, HOUR, fmtDue, fmtRemaining, BOMB_ZONE, BOMB_INTERVAL, fmtDur } from '../scheduler';
 import { upcomingFor } from '../notifications';
-import { startState, cleanUrl } from '../model';
+import { startState, cleanUrl, RepeatUnit, repeatDues, REPEAT_MAX, REPEAT_LABEL } from '../model';
 import { Button, Chip, Label, pickDate, useTheme } from './common';
 
 export interface AssignmentDraft {
@@ -12,8 +12,10 @@ export interface AssignmentDraft {
   due: number;
   subjectId: string | null;
   url?: string;
-  /** 새로 만들 때 매주 반복 개수 (1 = 반복 안 함) */
+  /** 새로 만들 때 반복 개수 (1 = 반복 안 함) */
   repeat?: number;
+  /** 매주 / 매달 */
+  repeatUnit?: RepeatUnit;
 }
 
 export function AssignmentModal({
@@ -28,6 +30,7 @@ export function AssignmentModal({
   const [subjectId, setSubjectId] = useState<string | null>(null);
   const [url, setUrl] = useState('');
   const [repeat, setRepeat] = useState(1);
+  const [unit, setUnit] = useState<RepeatUnit>('week');
 
   useEffect(() => {
     if (!visible || !draft) return;
@@ -36,6 +39,7 @@ export function AssignmentModal({
     setSubjectId(draft.subjectId);
     setUrl(draft.url ?? '');
     setRepeat(1);
+    setUnit('week');
   }, [visible, draft]);
 
   const shift = (ms: number) => setDue((d) => d + ms);
@@ -53,7 +57,7 @@ export function AssignmentModal({
     if (!title.trim()) return Alert.alert('과제 제목을 입력해 주세요');
     const u = cleanUrl(url);
     if (url.trim() && !u) return Alert.alert('링크 형식이 이상해요', 'https:// 로 시작하는 주소를 넣어 주세요.');
-    onSave({ id: draft?.id, title: title.trim(), due, subjectId, url: u, repeat });
+    onSave({ id: draft?.id, title: title.trim(), due, subjectId, url: u, repeat, repeatUnit: unit });
   };
 
   return (
@@ -102,15 +106,22 @@ export function AssignmentModal({
 
             {!draft?.id ? (
               <>
-                <Label>🔁 매주 반복해서 한 번에 만들기</Label>
+                <Label>🔁 반복해서 한 번에 만들기</Label>
+                <View style={[st.row, { marginBottom: 8 }]}>
+                  {(['day', 'week', 'month'] as RepeatUnit[]).map((u) => (
+                    <Chip key={u} label={REPEAT_LABEL[u]} active={unit === u} onPress={() => { setUnit(u); setRepeat((r) => Math.min(r, REPEAT_MAX[u])); }} />
+                  ))}
+                </View>
                 <View style={[st.row, { backgroundColor: c.card, borderRadius: 14, padding: 10, borderWidth: 1, borderColor: c.line }]}>
                   <Button title="−" kind="soft" small a11y="반복 줄이기" onPress={() => setRepeat((r) => Math.max(1, r - 1))} />
                   <Text style={{ flex: 1, textAlign: 'center', color: c.text, fontWeight: '700' }}>
-                    {repeat === 1 ? '반복 안 함' : `매주 ${repeat}개 (~${fmtDue(due + (repeat - 1) * 7 * DAY)})`}
+                    {repeat === 1 ? '반복 안 함' : `${REPEAT_LABEL[unit]} ${repeat}개 (~${fmtDue(repeatDues(due, repeat, unit)[repeat - 1])})`}
                   </Text>
-                  <Button title="+" kind="soft" small a11y="반복 늘리기" onPress={() => setRepeat((r) => Math.min(20, r + 1))} />
+                  <Button title="+" kind="soft" small a11y="반복 늘리기" onPress={() => setRepeat((r) => Math.min(REPEAT_MAX[unit], r + 1))} />
                 </View>
-                {repeat > 1 ? <Text style={{ color: c.sub, fontSize: 12, marginTop: 6 }}>제목의 숫자가 자동으로 1씩 늘어나요 (예: 과제 3, 과제 4 …)</Text> : null}
+                {repeat > 1 ? <Text style={{ color: c.sub, fontSize: 12, marginTop: 6 }}>
+                  제목의 숫자가 자동으로 1씩 늘어나요 (예: 과제 3, 과제 4 …){unit === 'month' ? `\n매달 ${new Date(due).getDate()}일 같은 시각. 그 날짜가 없는 달(예: 2월 30일)은 그 달 마지막 날로 맞춰요.` : ''}
+                </Text> : null}
               </>
             ) : null}
 

@@ -5,7 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import * as Notifications from 'expo-notifications';
 
-import { AppData, Assignment, Subject, emptyData, newAssignment, suggestNext, startState, settingsOf, repeatTitles } from './src/model';
+import { AppData, Assignment, Subject, emptyData, newAssignment, suggestNext, startState, settingsOf, repeatTitles, repeatDues, REPEAT_LABEL } from './src/model';
 import { loadData, saveData, isTutorialDone, setTutorialDone } from './src/storage';
 import {
   setupNotifications, rescheduleAll, applyBombSettings, dismissFor, applyAck, applyDone, applySnooze, applyDueChange,
@@ -194,9 +194,10 @@ function Main() {
       });
     } else {
       const n = Math.max(1, d.repeat ?? 1);
-      const made = repeatTitles(d.title, n).map((t, i) => newAssignment(t, d.due + i * 7 * DAY, d.subjectId, Date.now(), d.url));
+      const dues = repeatDues(d.due, n, d.repeatUnit ?? 'week');
+      const made = repeatTitles(d.title, n).map((t, i) => newAssignment(t, dues[i], d.subjectId, Date.now(), d.url));
       await commit({ ...data, assignments: [...data.assignments, ...made] });
-      if (n > 1) showSnack(`📝 매주 과제 ${n}개를 등록했어요`);
+      if (n > 1) showSnack(`📝 ${REPEAT_LABEL[d.repeatUnit ?? 'week']} 과제 ${n}개를 등록했어요`);
     }
     setAssignModal({ open: false, draft: null });
     if (d.due - Date.now() <= BOMB_ZONE && d.due > Date.now()) toast(`💣 마감 ${fmtDur(BOMB_ZONE)} 이내라 바로 알람 폭탄이 시작돼요!`);

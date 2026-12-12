@@ -104,3 +104,26 @@ export function repeatTitles(title: string, n: number): string[] {
   return Array.from({ length: n }, (_, i) =>
     i === 0 ? title : m ? `${m[1]}${Number(m[2]) + i}${m[3]}` : `${title} (${i + 1})`);
 }
+
+export type RepeatUnit = 'day' | 'week' | 'month';
+export const REPEAT_MAX: Record<RepeatUnit, number> = { day: 30, week: 20, month: 12 };
+export const REPEAT_LABEL: Record<RepeatUnit, string> = { day: '매일', week: '매주', month: '매달' };
+
+/**
+ * 반복 마감 목록. 매일은 하루씩, 매주는 7일씩, 매달은 같은 날짜·시각.
+ * 그 달에 그 날짜가 없으면(예: 31일 → 2월) 그 달 마지막 날로. 다음 달엔 다시 원래 날짜(31일)로 돌아간다.
+ */
+export function repeatDues(due: number, n: number, unit: RepeatUnit = 'week'): number[] {
+  const b = new Date(due);
+  if (unit !== 'month') {
+    const step = unit === 'day' ? 1 : 7;
+    return Array.from({ length: n }, (_, i) =>
+      new Date(b.getFullYear(), b.getMonth(), b.getDate() + i * step, b.getHours(), b.getMinutes(), 0, 0).getTime());
+  }
+  const day = b.getDate();
+  return Array.from({ length: n }, (_, i) => {
+    const y = b.getFullYear(), m = b.getMonth() + i;
+    const last = new Date(y, m + 1, 0).getDate();
+    return new Date(y, m, Math.min(day, last), b.getHours(), b.getMinutes(), 0, 0).getTime();
+  });
+}
