@@ -5,7 +5,7 @@ import { File } from 'expo-file-system';
 import * as Clipboard from 'expo-clipboard';
 import { AppData } from '../model';
 import { importJson, SAMPLE_JSON } from '../importer';
-import { buildAiPrompt } from '../aiPrompt';
+import { copyAiPrompt } from './copyPrompt';
 import { Button, Label, useTheme } from './common';
 
 export function ImportModal({
@@ -47,10 +47,7 @@ export function ImportModal({
     }
   };
 
-  const copyPrompt = async () => {
-    await Clipboard.setStringAsync(buildAiPrompt());
-    Alert.alert('프롬프트 복사됨 📋', 'Claude나 ChatGPT에 붙여넣고, 강의계획서·캘린더 파일을 첨부하거나 과제 일정을 말로 알려주세요.\n\nAI가 준 assignments.json 파일을 선택하거나, 답변을 통째로 복사해서 붙여넣으면 돼요.');
-  };
+  const copyPrompt = copyAiPrompt;
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>

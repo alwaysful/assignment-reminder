@@ -1,15 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { Modal, Text, View, ScrollView, AppState } from 'react-native';
 import { Button } from './common';
+import { copyAiPrompt } from './copyPrompt';
 import {
-  PermissionStatus, getPermissionStatus, requestNotificationPermission, requestExactAlarmPermission, openBatterySettings,
+  PermissionStatus, getPermissionStatus, requestNotificationPermission, requestExactAlarmPermission, openBatterySettings, openAppSettings,
 } from '../notifications';
 
 interface Step {
   emoji: string;
   title: string;
   body: string;
-  action?: 'notif' | 'exact' | 'battery' | 'subject' | 'import' | 'sample';
+  action?: 'notif' | 'exact' | 'battery' | 'subject' | 'import' | 'sample' | 'prompt';
 }
 
 const STEPS: Step[] = [
@@ -80,11 +81,11 @@ const STEPS: Step[] = [
     title: 'AI로 한 번에 넣기',
     body:
       '강의계획서나 캘린더 파일이 있다면:\n\n' +
-      '1. 상단 “가져오기” → “AI 프롬프트 복사”\n' +
-      '2. Claude·ChatGPT에 파일 첨부 + 프롬프트 붙여넣기\n' +
-      '3. 나온 JSON 을 앱에 붙여넣기 (또는 .json 파일 선택)\n\n' +
+      '1. 아래 버튼으로 AI 프롬프트 복사 (메인 화면 위 “📋 프롬프트”로도 언제든)\n' +
+      '2. Claude·ChatGPT에 붙여넣고 파일 첨부, 또는 일정을 말로 알려주기\n' +
+      '3. AI가 준 assignments.json 을 “가져오기”에서 선택 (또는 답변 붙여넣기)\n\n' +
       '한 학기 과제가 한 번에 들어가요!',
-    action: 'import',
+    action: 'prompt',
   },
   {
     emoji: '🧪',
@@ -112,24 +113,40 @@ export function Tutorial({
 }) {
   const [i, setI] = useState(0);
   const [perm, setPerm] = useState<PermissionStatus | null>(null);
+  const [asked, setAsked] = useState(false);
   const step = STEPS[i];
   const last = i === STEPS.length - 1;
+  const isPerm = step.action === 'notif' || step.action === 'exact' || step.action === 'battery';
+  const granted = !perm ? false :
+    step.action === 'notif' ? perm.notifications :
+    step.action === 'exact' ? perm.exactAlarm :
+    step.action === 'battery' ? perm.battery : true;
+  const go = (k: number) => { setAsked(false); setI(k); };
 
   const refresh = () => getPermissionStatus().then(setPerm).catch(() => {});
-  useEffect(() => { if (visible) { setI(0); refresh(); } }, [visible]);
+  useEffect(() => { if (visible) { go(0); refresh(); } }, [visible]);
   useEffect(() => { if (visible) refresh(); }, [i]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (st) => { if (st === 'active' && visible) refresh(); });
     return () => sub.remove();
   }, [visible]);
 
+  // 동의(허용)하고 돌아오면 자동으로 다음 화면으로
+  useEffect(() => {
+    if (visible && isPerm && asked && granted && !last) {
+      const t = setTimeout(() => go(i + 1), 600);
+      return () => clearTimeout(t);
+    }
+  }, [visible, isPerm, asked, granted, i]);
+
   const act = async () => {
-    if (step.action === 'notif') { await requestNotificationPermission(); refresh(); }
+    if (step.action === 'notif') { const ok = await requestNotificationPermission(); if (!ok && asked) openAppSettings(); refresh(); }
     else if (step.action === 'exact') { await requestExactAlarmPermission(); }
     else if (step.action === 'battery') { await openBatterySettings(); }
     else if (step.action === 'subject') { onClose(); onOpenSubject(); }
     else if (step.action === 'import') { onClose(); onOpenImport(); }
     else if (step.action === 'sample') { onToggleSample(); }
+    else if (step.action === 'prompt') { await copyAiPrompt(); }
   };
 
   const actionLabel =
@@ -137,6 +154,7 @@ export function Tutorial({
     step.action === 'exact' ? (perm?.exactAlarm ? '✅ 정확한 알람 허용됨' : '⏰ 설정 열기') :
     step.action === 'battery' ? (perm?.battery ? '✅ 절전 예외로 설정됨' : '🔋 동의하고 설정 열기') :
     step.action === 'import' ? '🤖 지금 가져오기 열기' :
+    step.action === 'prompt' ? '📋 AI 프롬프트 복사' :
     step.action === 'sample' ? (hasSample ? '✅ 예시 넣음 (다시 누르면 빼기)' : '🧪 예, 예시 데이터 넣기') : '';
 
   return (
@@ -149,26 +167,39 @@ export function Tutorial({
                 backgroundColor: k <= i ? '#f97316' : '#334155' }} />
             ))}
           </View>
-          {!last ? <Text onPress={onClose} style={{ color: '#94a3b8', fontSize: 14, padding: 6 }}>건너뛰기</Text> : null}
+          {!last && !isPerm ? <Text onPress={onClose} style={{ color: '#94a3b8', fontSize: 14, padding: 6 }}>건너뛰기</Text> : null}
         </View>
 
         <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
           <Text style={{ fontSize: 72, textAlign: 'center' }}>{step.emoji}</Text>
           <Text style={{ fontSize: 26, fontWeight: '900', color: '#fff', textAlign: 'center', marginTop: 18 }}>{step.title}</Text>
           <Text style={{ fontSize: 16, color: '#cbd5e1', lineHeight: 25, marginTop: 18 }}>{step.body}</Text>
-          {step.action && step.action !== 'subject' ? (
+          {isPerm ? (
+            <Text style={{ color: granted ? '#4ade80' : '#fdba74', fontWeight: '800', textAlign: 'center', marginTop: 24, fontSize: 15 }}>
+              {granted ? '✅ 허용됨! 다음으로 넘어가요' : asked ? '설정에서 허용하고 돌아오면 자동으로 넘어가요' : '아래 “동의하고 계속”을 눌러 주세요'}
+            </Text>
+          ) : step.action && step.action !== 'subject' ? (
             <Button title={actionLabel} kind="soft" onPress={act} style={{ marginTop: 24 }} />
           ) : null}
         </ScrollView>
 
         <View style={{ flexDirection: 'row' }}>
-          {i > 0 ? <Button title="이전" kind="ghost" onPress={() => setI(i - 1)} style={{ flex: 1, marginRight: 10, borderColor: '#334155' }} /> : null}
+          {i > 0 ? <Button title="이전" kind="ghost" onPress={() => go(i - 1)} style={{ flex: 1, marginRight: 10, borderColor: '#334155' }} /> : null}
           <Button
-            title={last ? '시작하기' : '다음'}
-            onPress={() => (last ? onClose() : setI(i + 1))}
+            title={last ? '시작하기' : isPerm && !granted ? '동의하고 계속' : '다음'}
+            onPress={async () => {
+              if (last) return onClose();
+              if (isPerm && !granted) { setAsked(true); await act(); refresh(); return; }
+              go(i + 1);
+            }}
             style={{ flex: 2, backgroundColor: '#f97316' }}
           />
         </View>
+        {isPerm && !granted && asked ? (
+          <Text onPress={() => go(i + 1)} style={{ color: '#64748b', textAlign: 'center', marginTop: 12, fontSize: 12, textDecorationLine: 'underline' }}>
+            나중에 할게요 (알림이 늦거나 안 올 수 있어요)
+          </Text>
+        ) : null}
         <Text style={{ color: '#94a3b8', textAlign: 'center', marginTop: 10, fontSize: 12 }}>{i + 1} / {STEPS.length}</Text>
       </View>
     </Modal>

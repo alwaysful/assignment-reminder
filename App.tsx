@@ -18,6 +18,7 @@ import { SubjectModal } from './src/ui/SubjectModal';
 import { AssignmentModal, AssignmentDraft } from './src/ui/AssignmentModal';
 import { ImportModal } from './src/ui/ImportModal';
 import { Tutorial } from './src/ui/Tutorial';
+import { copyAiPrompt } from './src/ui/copyPrompt';
 import { addSample, hasSample, removeSample } from './src/sample';
 import { SettingsModal } from './src/ui/SettingsModal';
 import { ThemeProvider } from './src/ui/theme';
@@ -241,6 +242,7 @@ function Main() {
           </Text>
         </View>
         {hasKey ? <Button title="🤖" a11y="AI 과제 도우미" kind="soft" small onPress={() => setAiOpen(true)} style={{ marginRight: 6 }} /> : null}
+        <Button title="📋 프롬프트" a11y="AI 프롬프트 복사" kind="soft" small onPress={copyAiPrompt} style={{ marginRight: 6 }} />
         <Button title="가져오기" kind="soft" small onPress={() => setImportOpen(true)} style={{ marginRight: 6 }} />
         <Button title="⚙️" a11y="설정" kind="soft" small onPress={() => setSettingsOpen(true)} />
       </View>
@@ -315,6 +317,7 @@ function Main() {
               과목을 먼저 만들거나, 강의계획서를 AI로 변환해서 한 번에 가져와 보세요.
             </Text>
             <Button title="+ 과목 만들기" onPress={() => setSubjectModal({ open: true, subject: null })} style={{ marginTop: 16, alignSelf: 'stretch' }} />
+            <Button title="📋 AI 프롬프트 복사" kind="soft" onPress={copyAiPrompt} style={{ marginTop: 8, alignSelf: 'stretch' }} />
             <Button title="🤖 JSON / AI로 가져오기" kind="soft" onPress={() => setImportOpen(true)} style={{ marginTop: 8, alignSelf: 'stretch' }} />
           </View>
         ) : null}
