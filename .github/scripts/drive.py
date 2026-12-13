@@ -24,11 +24,13 @@ def dump():
     return xml
 
 def find(xml, texts):
-    for t in texts:
-        for m in re.finditer(r'<node [^>]*?(?:text|content-desc)="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml):
-            if m.group(1).strip() == t or (len(t) > 3 and t in m.group(1)):
-                x1, y1, x2, y2 = map(int, m.groups()[1:])
-                return t, (x1 + x2) // 2, (y1 + y2) // 2
+    nodes = [(m.group(1).strip(), *map(int, m.groups()[1:])) for m in
+             re.finditer(r'<node [^>]*?(?:text|content-desc)="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)]
+    for exact in (True, False):
+        for t in texts:
+            for txt, x1, y1, x2, y2 in nodes:
+                if txt == t or (not exact and len(t) > 3 and txt.startswith(t)):
+                    return t, (x1 + x2) // 2, (y1 + y2) // 2
     return None
 
 def shot(name):
