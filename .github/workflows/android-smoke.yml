@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
 
 jobs:
-  smoke:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,31 +19,52 @@ jobs:
       - name: Build APK (x86_64 for emulator)
         working-directory: android
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk-x86
+          path: android/app/build/outputs/apk/release/app-release.apk
+
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [35, 36, 37]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk-x86, path: apk }
+      - name: Free disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL "$AGENT_TOOLSDIRECTORY" || true
+          df -h /
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Run on emulator and capture logcat
+      - name: Install, launch, walk through tutorial
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: ${{ matrix.api }}
           arch: x86_64
           target: google_apis
           disable-animations: true
           script: |
-            adb install -r android/app/build/outputs/apk/release/app-release.apk
+            mkdir -p out
+            adb install -r apk/app-release.apk
             adb logcat -c
             adb shell monkey -p com.alwaysful.assignmentbomb -c android.intent.category.LAUNCHER 1
-            sleep 25
-            adb shell pidof com.alwaysful.assignmentbomb || echo "APP_NOT_RUNNING"
-            adb logcat -d > logcat.txt || true
-            adb exec-out screencap -p > screen.png || true
-            grep -nE "FATAL EXCEPTION|AndroidRuntime|ReactNativeJS|ReactNative|Exception|Error" logcat.txt | grep -v "^.*W/.*StrictMode" | head -150 || true
+            sleep 20
+            cd out && python3 ../.github/scripts/drive.py; echo "drive exit $?" > drive.txt; cd ..
+            adb logcat -d > out/logcat.txt || true
+            grep -nE "FATAL EXCEPTION|AndroidRuntime|ReactNativeJS|Caused by" out/logcat.txt | head -80 || true
+            cat out/drive.txt
+            grep -q "exit 0" out/drive.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: smoke-logs
-          path: |
-            logcat.txt
-            screen.png
+          name: smoke-api${{ matrix.api }}
+          path: out/
