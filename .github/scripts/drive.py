@@ -9,9 +9,19 @@ def sh(*a):
 def alive():
     return bool(sh('shell', 'pidof', PKG).strip())
 
+def focus():
+    out = sh('shell', 'dumpsys', 'window', 'displays')
+    m = re.search(r'mCurrentFocus=Window\{[^ ]+ [^ ]+ ([^}]+)\}', out)
+    return m.group(1) if m else '?'
+
 def dump():
-    sh('shell', 'uiautomator', 'dump', '/sdcard/u.xml')
-    return sh('shell', 'cat', '/sdcard/u.xml')
+    sh('shell', 'rm', '-f', '/sdcard/u.xml')
+    r = subprocess.run(['adb', 'shell', 'uiautomator', 'dump', '/sdcard/u.xml'], capture_output=True, text=True)
+    xml = sh('shell', 'cat', '/sdcard/u.xml')
+    if '<hierarchy' not in xml:
+        print('  dump failed:', (r.stdout + r.stderr).strip()[:200], '| focus:', focus())
+        return ''
+    return xml
 
 def find(xml, texts):
     for t in texts:
@@ -34,6 +44,14 @@ done = False
 for step in range(40):
     time.sleep(2.5)
     xml = dump()
+    if not xml:
+        f = focus()
+        if 'permissioncontroller' in f:
+            sh('shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS')
+            sh('shell', 'input', 'keyevent', 'KEYCODE_BACK'); log.append(f'{step}: permission dialog shown (dump failed) -> granted via pm'); continue
+        if PKG not in f:
+            sh('shell', 'input', 'keyevent', 'KEYCODE_BACK'); log.append(f'{step}: back from {f}'); continue
+        log.append(f'{step}: dump failed in app ({f})'); continue
     pkgs = set(re.findall(r'package="([^"]+)"', xml))
     hit = find(xml, ['Allow', '허용', 'ALLOW'])
     if hit and PKG not in pkgs or (hit and 'permissioncontroller' in xml):
@@ -42,6 +60,8 @@ for step in range(40):
         sh('shell', 'input', 'tap', str(hit[1]), str(hit[2])); log.append(f'{step}: tap {hit[0]} (system dialog)'); continue
     if PKG not in pkgs:
         sh('shell', 'input', 'keyevent', 'KEYCODE_BACK'); log.append(f'{step}: back from {sorted(pkgs)}'); continue
+    texts = [t for t in re.findall(r'text="([^"]+)"', xml)]
+    print(f'  [{step}] focus={focus()} texts={texts[:12]}')
     hit = find(xml, ['시작하기', '다음', '나중에 할게요 (알림이 늦거나 안 올 수 있어요)', '동의하고 계속'])
     if not hit:
         log.append(f'{step}: no button'); shot(f's{step:02d}_nobutton.png'); continue

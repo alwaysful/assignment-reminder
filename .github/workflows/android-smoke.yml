@@ -64,6 +64,9 @@ jobs:
             cd out && python3 ../.github/scripts/drive.py; echo "drive exit $?" > drive.txt; cd ..
             adb logcat -d > out/logcat.txt || true
             grep -nE "FATAL EXCEPTION|AndroidRuntime|ReactNativeJS|Caused by" out/logcat.txt | head -80 || true
+            grep -iE "assignmentbomb|ReactNativeJS|ExpoNotifications|PermissionController" out/logcat.txt | grep -iE "permission|notif|error|warn" | tail -60 || true
+            adb shell dumpsys package com.alwaysful.assignmentbomb | grep -E "POST_NOTIFICATIONS|SCHEDULE_EXACT|targetSdk" || true
+            adb shell cmd notification list_channels com.alwaysful.assignmentbomb 0 || adb shell dumpsys notification | grep -A2 "assignmentbomb" | head -20 || true
             cat out/drive.txt
             grep -q "exit 0" out/drive.txt
       - uses: actions/upload-artifact@v4
