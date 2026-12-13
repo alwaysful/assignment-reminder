@@ -1,0 +1,10 @@
+name: List Android system images
+on: workflow_dispatch
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          SDKM=$(ls $ANDROID_HOME/cmdline-tools/*/bin/sdkmanager | head -1)
+          $SDKM --list --channel=3 2>/dev/null | grep -E "system-images;android-(3[6-9]|[A-Z])" | grep x86_64 | sort -u | head -40
+          $SDKM --list --channel=3 2>/dev/null | grep -E "^ *platforms;android-3[6-9]" | sort -u
