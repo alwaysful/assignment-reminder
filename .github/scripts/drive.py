@@ -12,6 +12,9 @@ def alive():
 def focus():
     out = sh('shell', 'dumpsys', 'window', 'displays')
     m = re.search(r'mCurrentFocus=Window\{[^ ]+ [^ ]+ ([^}]+)\}', out)
+    if m: return m.group(1)
+    act = sh('shell', 'dumpsys', 'activity', 'activities')
+    m = re.search(r'(?:topResumedActivity|mResumedActivity)[^\n]*? ([\w.]+/[\w.]+)', act)
     return m.group(1) if m else '?'
 
 def dump():
@@ -117,18 +120,17 @@ sh('shell', 'input', 'keyevent', 'KEYCODE_SLEEP')   # 화면 끄기 (잠금)
 time.sleep(14)
 f = focus()
 notif = sh('shell', 'dumpsys', 'notification', '--noredact')
-ringing = 'Notification(channel=bomb_alarm_v1' in notif
+ringing = bool(re.search(r'channel=bomb_alarm_v1[^\n]*INSISTENT', notif))
 print('ALARM focus:', f)
 print('ALARM notification posted:', ringing)
-m = re.search(r'Notification\(channel=bomb_alarm_v1[^\n]*', notif)
-print('ALARM record:', m.group(0)[:300] if m else None)
+for line in re.findall(r'Notification\(channel=bomb_alarm_v1[^\n]*', notif): print('ALARM record:', line[:260])
 shot('s_alarm_locked.png')
 full = 'AlarmActivity' in f
 # 완료 누르기
 done_ok = tap_text(['✅ 완료 (폭탄 멈추기)'], tries=4) if full else False
 time.sleep(4)
 after = sh('shell', 'dumpsys', 'notification', '--noredact')
-stopped = 'Notification(channel=bomb_alarm_v1' not in after
+stopped = not re.search(r'channel=bomb_alarm_v1[^\n]*INSISTENT', after)
 print('ALARM fullscreen activity:', full, '| done tapped:', done_ok, '| stopped after done:', stopped, '| app alive:', alive())
 ok_all = ok2 and ringing and full and stopped and alive()
 print('RESULT:', 'OK' if ok_all else 'FAIL')
