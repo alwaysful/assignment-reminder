@@ -24,8 +24,16 @@ def dump():
     return xml
 
 def find(xml, texts):
-    nodes = [(m.group(1).strip(), *map(int, m.groups()[1:])) for m in
-             re.finditer(r'<node [^>]*?(?:text|content-desc)="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)]
+    nodes = []
+    for m in re.finditer(r'<node ([^>]*?)/?>', xml):
+        attrs = m.group(1)
+        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', attrs)
+        if not b: continue
+        x1, y1, x2, y2 = map(int, b.groups())
+        for key in ('text', 'content-desc'):
+            v = re.search(key + r'="([^"]*)"', attrs)
+            if v and v.group(1).strip():
+                nodes.append((v.group(1).strip(), x1, y1, x2, y2))
     for exact in (True, False):
         for t in texts:
             for txt, x1, y1, x2, y2 in nodes:
@@ -86,6 +94,8 @@ if not ok:
 
 # ── 2단계: 설정 → 테스트 알림 → 화면 끄고 → 잠금화면 알람 화면이 뜨는지, 계속 울리는지 ──
 sh('shell', 'appops', 'set', PKG, 'USE_FULL_SCREEN_INTENT', 'allow')
+sh('shell', 'appops', 'set', PKG, 'SCHEDULE_EXACT_ALARM', 'allow')
+print('  appops:', sh('shell', 'appops', 'get', PKG).strip().replace(chr(10), ' | ')[:400])
 def tap_text(names, tries=8, swipe=False):
     for k in range(tries):
         xml = dump()
