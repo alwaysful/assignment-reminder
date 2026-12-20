@@ -55,6 +55,10 @@ class AlarmReceiver : BroadcastReceiver() {
         .setVisibility(Notification.VISIBILITY_PUBLIC)
         .setOngoing(true)
         .setAutoCancel(false)
+        // 자체 그룹: Android 16 자동 묶음(autogroup)에 들어가면 소리·전체화면이 꺼지는 문제 방지
+        .setGroup("bomb_alarm_" + a.aid)
+        .setGroupAlertBehavior(Notification.GROUP_ALERT_CHILDREN)
+        .setOnlyAlertOnce(false)
         .setFullScreenIntent(fullPi, true)
         .setContentIntent(fullPi)
         .addAction(Notification.Action.Builder(null, "✅ 완료", donePi).build())
