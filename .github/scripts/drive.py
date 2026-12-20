@@ -80,5 +80,42 @@ xml = dump()
 print('\n'.join(log))
 ok = alive() and done and ('과제 폭탄' in xml)
 print('MAIN_SCREEN_TEXT:', '과제 폭탄' in xml, '| alive:', alive(), '| tutorial done:', done)
-print('RESULT:', 'OK' if ok else 'FAIL')
-sys.exit(0 if ok else 1)
+print('TUTORIAL:', 'OK' if ok else 'FAIL')
+if not ok:
+    print('RESULT: FAIL'); sys.exit(1)
+
+# ── 2단계: 설정 → 테스트 알림 → 화면 끄고 → 잠금화면 알람 화면이 뜨는지, 계속 울리는지 ──
+sh('shell', 'appops', 'set', PKG, 'USE_FULL_SCREEN_INTENT', 'allow')
+def tap_text(names, tries=8, swipe=False):
+    for k in range(tries):
+        xml = dump()
+        hit = find(xml, names) if xml else None
+        if hit:
+            sh('shell', 'input', 'tap', str(hit[1]), str(hit[2])); print('  tap', hit[0]); return True
+        if swipe: sh('shell', 'input', 'swipe', '540', '1700', '540', '700', '300')
+        time.sleep(1.5)
+    return False
+
+ok2 = tap_text(['설정']) and tap_text(['🧪 테스트 알림 보내기 (일반 + 폭탄)'], tries=12, swipe=True)
+time.sleep(1.5)
+tap_text(['OK', '확인'], tries=3)
+sh('shell', 'input', 'keyevent', 'KEYCODE_SLEEP')   # 화면 끄기 (잠금)
+time.sleep(14)
+f = focus()
+notif = sh('shell', 'dumpsys', 'notification', '--noredact')
+ringing = 'Notification(channel=bomb_alarm_v1' in notif
+print('ALARM focus:', f)
+print('ALARM notification posted:', ringing)
+m = re.search(r'Notification\(channel=bomb_alarm_v1[^\n]*', notif)
+print('ALARM record:', m.group(0)[:300] if m else None)
+shot('s_alarm_locked.png')
+full = 'AlarmActivity' in f
+# 완료 누르기
+done_ok = tap_text(['✅ 완료 (폭탄 멈추기)'], tries=4) if full else False
+time.sleep(4)
+after = sh('shell', 'dumpsys', 'notification', '--noredact')
+stopped = 'Notification(channel=bomb_alarm_v1' not in after
+print('ALARM fullscreen activity:', full, '| done tapped:', done_ok, '| stopped after done:', stopped, '| app alive:', alive())
+ok_all = ok2 and ringing and full and stopped and alive()
+print('RESULT:', 'OK' if ok_all else 'FAIL')
+sys.exit(0 if ok_all else 1)

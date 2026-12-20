@@ -10,7 +10,7 @@ import { loadData, saveData, isTutorialDone, setTutorialDone } from './src/stora
 import {
   setupNotifications, rescheduleAll, applyBombSettings, dismissFor, applyAck, applyDone, applySnooze, applyDueChange,
   getPermissionStatus, PermissionStatus, requestNotificationPermission, requestExactAlarmPermission,
-  ACTION_DONE, ACTION_SNOOZE, ACTION_OPEN, openBatterySettings,
+  ACTION_DONE, ACTION_SNOOZE, ACTION_OPEN, openBatterySettings, takeNativeDone, openFullScreenSettings,
 } from './src/notifications';
 import { BOMB_ZONE, BOMB_INTERVAL, DAY, fmtDue, fmtRemaining, fmtDur } from './src/scheduler';
 import { Button, useTheme } from './src/ui/common';
@@ -116,7 +116,9 @@ function Main() {
   useEffect(() => {
     (async () => {
       await setupNotifications().catch(() => {});
-      const d = await loadData();
+      let d = await loadData();
+      const fixed = takeNativeDone(d); // 알람 화면에서 완료한 과제
+      if (fixed) { d = fixed; await saveData(d); }
       applyBombSettings(d);
       setData(d); dataRef.current = d; setLoaded(true);
       setPerm(await getPermissionStatus().catch(() => null));
@@ -135,11 +137,13 @@ function Main() {
       if (st !== 'active') return;
       setNow(Date.now());
       setPerm(await getPermissionStatus().catch(() => null));
+      const fixed = takeNativeDone(dataRef.current);
+      if (fixed) { await commit(fixed); toast('✅ 알람 화면에서 완료한 과제를 반영했어요'); return; }
       rescheduleAll(dataRef.current).catch(() => {}); // 앱을 열 때마다 예약 알림 채워넣기
     });
     const timer = setInterval(() => setNow(Date.now()), 30_000);
     return () => { sub.remove(); app.remove(); clearInterval(timer); };
-  }, [handleResponse]);
+  }, [handleResponse, commit]);
 
   // ── 화면 데이터 ──────────────────────────────────
   const active = useMemo(() => data.assignments.filter((a) => !a.done).sort((a, b) => a.due - b.due), [data]);
@@ -270,6 +274,14 @@ function Main() {
             </View>
             <Button title="지우기" kind="soft" small onPress={() => commit(removeSample(dataRef.current))} />
           </View>
+        ) : null}
+        {/* 전체화면 알람 권한 */}
+        {perm && perm.notifications && !perm.fullScreen ? (
+          <Pressable onPress={openFullScreenSettings} accessibilityRole="button"
+            style={{ backgroundColor: c.urgentBg, borderRadius: 14, padding: 12, marginBottom: 14 }}>
+            <Text style={{ color: c.urgentText, fontWeight: '800' }}>🚨 잠금화면 알람 화면이 꺼져 있어요</Text>
+            <Text style={{ color: c.urgentText, marginTop: 2, fontSize: 12 }}>눌러서 “전체 화면 알림”을 허용하면 폭탄이 알람시계처럼 떠요 →</Text>
+          </Pressable>
         ) : null}
         {/* 권한 경고 */}
         {perm && perm.notifications && perm.exactAlarm && !perm.battery ? (

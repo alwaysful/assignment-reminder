@@ -3,16 +3,18 @@
 // (안드로이드는 백그라운드 실행 시각을 보장하지 않으므로 넉넉히 미리 예약 + 앱 열 때/백그라운드 때 리필하는 하이브리드)
 import * as TaskManager from 'expo-task-manager';
 import * as BackgroundTask from 'expo-background-task';
-import * as Notifications from 'expo-notifications';
-import { loadData } from './storage';
-import { rescheduleAll, countWanted } from './notifications';
+import { loadData, saveData } from './storage';
+import { rescheduleAll, countWanted, countScheduled, takeNativeDone } from './notifications';
 
 export const REFILL_TASK = 'assignment-reminder-refill';
 
 TaskManager.defineTask(REFILL_TASK, async () => {
   try {
-    const data = await loadData();
-    const scheduled = (await Notifications.getAllScheduledNotificationsAsync()).length;
+    let data = await loadData();
+    // 알람 화면에서 완료한 과제 먼저 반영
+    const fixed = takeNativeDone(data);
+    if (fixed) { data = fixed; await saveData(data); await rescheduleAll(data); return BackgroundTask.BackgroundTaskResult.Success; }
+    const scheduled = await countScheduled();
     // 예약돼 있어야 할 개수보다 적으면(=한도 때문에 못 걸어둔 게 있으면) 다시 채운다
     if (scheduled < countWanted(data)) await rescheduleAll(data);
     return BackgroundTask.BackgroundTaskResult.Success;

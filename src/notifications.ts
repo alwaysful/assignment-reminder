@@ -3,6 +3,7 @@ import { Platform, Linking } from 'react-native';
 import * as Battery from 'expo-battery';
 import * as IntentLauncher from 'expo-intent-launcher';
 import { AppData, Assignment, startState, settingsOf } from './model';
+import { AlarmBomb } from '../modules/alarm-bomb';
 import { plan, applyQuiet, PlannedAlert, advance, acknowledge, snooze as snoozeState, BOMB_ZONE, BOMB_INTERVAL, fmtDur, setBombConfig } from './scheduler';
 
 // 안드로이드 채널 설정은 한 번 만들면 앱에서 못 바꾸므로 바꿀 때는 ID 버전을 올린다
@@ -74,6 +75,8 @@ export async function setupNotifications() {
 }
 
 export interface PermissionStatus {
+  /** 잠금화면 전체화면 알람 (안드로이드 14+) */
+  fullScreen: boolean;
   notifications: boolean;
   exactAlarm: boolean;
   /** 배터리 최적화(절전)에서 제외됐는지 */
@@ -90,7 +93,7 @@ export async function getPermissionStatus(): Promise<PermissionStatus> {
   if (Platform.OS === 'android') {
     try { battery = !(await Battery.isBatteryOptimizationEnabledAsync()); } catch { battery = true; }
   }
-  return { notifications: n.granted, exactAlarm: exact, battery };
+  return { notifications: n.granted, exactAlarm: exact, battery, fullScreen: canFullScreen() };
 }
 
 export async function requestNotificationPermission() {
@@ -171,7 +174,19 @@ export async function rescheduleAll(data: AppData, now = Date.now()) {
     };
   }
 
+  // 폭탄 구간은 네이티브 알람(잠금화면 전체화면 + 끌 때까지 계속 울림). 없으면 일반 알림으로
+  const useNative = !!AlarmBomb;
+  if (AlarmBomb) {
+    const timeoutMs = Math.max(30_000, BOMB_INTERVAL - 10_000);
+    try {
+      AlarmBomb.setAlarms(chosen.filter((p) => p.bomb).map((p) => ({
+        id: `ab_${p.aid}_${p.at}`, at: p.at, aid: p.aid, title: p.title, body: p.body, url: p.url, timeoutMs,
+      })));
+    } catch (e: any) { console.warn('native alarm failed', e?.message); }
+  }
+
   for (const p of chosen) {
+    if (useNative && p.bomb) continue;
     await Notifications.scheduleNotificationAsync({
       identifier: `ar_${p.aid}_${p.at}`,
       content: {
@@ -197,8 +212,40 @@ export async function rescheduleAll(data: AppData, now = Date.now()) {
   return { scheduled: chosen.length, wanted: all.length };
 }
 
+/** 지금 예약된 개수 (일반 알림 + 네이티브 알람) */
+export async function countScheduled() {
+  const n = (await Notifications.getAllScheduledNotificationsAsync()).length;
+  let m = 0;
+  try { m = AlarmBomb?.count() ?? 0; } catch {}
+  return n + m;
+}
+
+/** 알람 화면에서 "완료"를 누른 과제를 데이터에 반영. 바뀐 게 없으면 null */
+export function takeNativeDone(data: AppData, now = Date.now()): AppData | null {
+  let ids: string[] = [];
+  try { ids = AlarmBomb?.consumeDone() ?? []; } catch {}
+  const set = new Set(ids.filter((x) => x !== '__test__'));
+  if (!set.size) return null;
+  return { ...data, assignments: data.assignments.map((a) => (set.has(a.id) && !a.done ? applyDone(a, now) : a)) };
+}
+
+/** 울리고 있는 알람 멈추기 (완료 처리 때) */
+export function stopRingingFor(aid: string) {
+  try { AlarmBomb?.cancelForAssignment(aid); } catch {}
+}
+
+/** 전체화면 알람 권한 (안드로이드 14+). 모듈이 없으면 true 로 취급 */
+export function canFullScreen(): boolean {
+  try { return AlarmBomb ? AlarmBomb.canUseFullScreenIntent() : true; } catch { return true; }
+}
+
+export function openFullScreenSettings() {
+  try { AlarmBomb?.openFullScreenSettings(); } catch { Linking.openSettings(); }
+}
+
 /** 이미 떠 있는 해당 과제 알림 지우기 */
 export async function dismissFor(aid: string) {
+  stopRingingFor(aid);
   const presented = await Notifications.getPresentedNotificationsAsync();
   await Promise.all(
     presented
@@ -243,6 +290,10 @@ export async function sendTestNotifications() {
     content: { title: '📚 과제 알림 테스트', body: '이렇게 메신저 알림처럼 위에 떠요.', data: { test: true }, priority: Notifications.AndroidNotificationPriority.HIGH },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: now + 1500, channelId: CHANNEL_NAG },
   });
+  if (AlarmBomb) {
+    // 실제 폭탄과 같은 방식: 6초 뒤 알람 화면 + 계속 울림 (최대 1분)
+    try { AlarmBomb.testRing(6); return; } catch {}
+  }
   await Notifications.scheduleNotificationAsync({
     content: {
       title: '💣 알람 폭탄 테스트', body: `마감 ${fmtDur(BOMB_ZONE)} 전부터는 이 소리가 ${fmtDur(BOMB_INTERVAL)}마다 울려요. (무음·진동 모드에서도 알람 볼륨으로)`,

@@ -3,14 +3,14 @@ import { Modal, Text, View, ScrollView, AppState } from 'react-native';
 import { Button } from './common';
 import { copyAiPrompt } from './copyPrompt';
 import {
-  PermissionStatus, getPermissionStatus, requestNotificationPermission, requestExactAlarmPermission, openBatterySettings, openAppSettings,
+  PermissionStatus, getPermissionStatus, requestNotificationPermission, requestExactAlarmPermission, openBatterySettings, openAppSettings, openFullScreenSettings,
 } from '../notifications';
 
 interface Step {
   emoji: string;
   title: string;
   body: string;
-  action?: 'notif' | 'exact' | 'battery' | 'subject' | 'import' | 'sample' | 'prompt';
+  action?: 'notif' | 'exact' | 'fullscreen' | 'battery' | 'subject' | 'import' | 'sample' | 'prompt';
 }
 
 const STEPS: Step[] = [
@@ -57,6 +57,14 @@ const STEPS: Step[] = [
     title: '정확한 시간에 울리기',
     body: '안드로이드는 기본적으로 알림을 몇 분씩 늦출 수 있어요.\n\n버튼을 누르면 설정 화면이 열려요. "알람 및 리마인더" 를 켜고 돌아와 주세요.',
     action: 'exact',
+  },
+  {
+    emoji: '🚨',
+    title: '잠금화면에 알람 화면 띄우기',
+    body:
+      '💣 폭탄 구간에는 알람시계처럼 잠금화면 위에 알람 화면이 뜨고, ✅ 완료나 🔕 끄기를 누를 때까지 알람 볼륨으로 계속 울려요.\n\n' +
+      '“동의하고 계속”을 누르면 설정이 열려요. “전체 화면 알림 허용”을 켜고 돌아와 주세요. (이미 켜져 있으면 바로 넘어가요)',
+    action: 'fullscreen',
   },
   {
     emoji: '🔋',
@@ -116,10 +124,11 @@ export function Tutorial({
   const [asked, setAsked] = useState(false);
   const step = STEPS[i];
   const last = i === STEPS.length - 1;
-  const isPerm = step.action === 'notif' || step.action === 'exact' || step.action === 'battery';
+  const isPerm = step.action === 'notif' || step.action === 'exact' || step.action === 'fullscreen' || step.action === 'battery';
   const granted = !perm ? false :
     step.action === 'notif' ? perm.notifications :
     step.action === 'exact' ? perm.exactAlarm :
+    step.action === 'fullscreen' ? perm.fullScreen :
     step.action === 'battery' ? perm.battery : true;
   const go = (k: number) => { setAsked(false); setI(k); };
 
@@ -143,6 +152,7 @@ export function Tutorial({
     if (step.action === 'notif') { const ok = await requestNotificationPermission(); if (!ok && asked) openAppSettings(); refresh(); }
     else if (step.action === 'exact') { await requestExactAlarmPermission(); }
     else if (step.action === 'battery') { await openBatterySettings(); }
+    else if (step.action === 'fullscreen') { openFullScreenSettings(); }
     else if (step.action === 'subject') { onClose(); onOpenSubject(); }
     else if (step.action === 'import') { onClose(); onOpenImport(); }
     else if (step.action === 'sample') { onToggleSample(); }

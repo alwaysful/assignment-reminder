@@ -1,0 +1,7 @@
+{
+  "name": "alarm-bomb",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.ts",
+  "description": "과제 폭탄: 안드로이드 알람(잠금화면 전체화면 + 계속 울림) 로컬 모듈"
+}

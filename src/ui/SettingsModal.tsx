@@ -10,6 +10,7 @@ import { PRIVACY_POLICY } from '../privacy';
 import {
   PermissionStatus, getPermissionStatus, requestNotificationPermission, requestExactAlarmPermission,
   openAppSettings, openBatterySettings, sendTestNotifications,
+  openFullScreenSettings,
 } from '../notifications';
 import { Button, Label, Sheet, useTheme, pickDate, Chip } from './common';
 import { MAX_BOMB_COUNT, fmtDur } from '../scheduler';
@@ -78,10 +79,11 @@ export function SettingsModal({
             <Label>알림이 제대로 오나요?</Label>
             <Item label="🔔 알림 권한" ok={perm?.notifications} onPress={async () => { await requestNotificationPermission(); refresh(); }} />
             <Item label="⏰ 정확한 알람 (알람 및 리마인더)" ok={perm?.exactAlarm} onPress={() => requestExactAlarmPermission()} />
+            <Item label="🚨 잠금화면에 알람 화면 띄우기 (전체화면 알림)" ok={perm?.fullScreen} onPress={openFullScreenSettings} />
             <Item label="🔋 절전 모드에서도 울리기 (배터리 최적화 제외)" ok={perm?.battery} onPress={openBatterySettings} />
             <Item label="⚙️ 앱 설정 (알림 채널 · 삼성 절전 예외)" onPress={openAppSettings} />
             <Item label="🧪 테스트 알림 보내기 (일반 + 폭탄)" onPress={async () => {
-              try { await sendTestNotifications(); Alert.alert('보냈어요', '곧 일반 알림이, 5초 뒤 폭탄 알림이 와요. 화면을 꺼 두고 확인해 보세요.'); }
+              try { await sendTestNotifications(); Alert.alert('보냈어요', '곧 일반 알림이 오고, 6초 뒤 💣 폭탄 알람이 울려요.\n\n화면을 끄고 기다려 보세요. 잠금화면에 알람 화면이 뜨고, 완료나 끄기를 누를 때까지 계속 울려요.'); }
               catch (e: any) { Alert.alert('실패', e.message); }
             }} />
 
