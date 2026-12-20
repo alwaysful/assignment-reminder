@@ -1,5 +1,5 @@
 """에뮬레이터에서 튜토리얼을 끝까지 눌러보며 앱이 살아있는지 확인한다."""
-import re, subprocess, sys, time
+import html, re, subprocess, sys, time
 
 PKG = 'com.alwaysful.assignmentbomb'
 
@@ -33,7 +33,7 @@ def find(xml, texts):
         for key in ('text', 'content-desc'):
             v = re.search(key + r'="([^"]*)"', attrs)
             if v and v.group(1).strip():
-                nodes.append((v.group(1).strip(), x1, y1, x2, y2))
+                nodes.append((html.unescape(v.group(1)).strip(), x1, y1, x2, y2))
     for exact in (True, False):
         for t in texts:
             for txt, x1, y1, x2, y2 in nodes:
@@ -102,7 +102,11 @@ def tap_text(names, tries=8, swipe=False):
         hit = find(xml, names) if xml else None
         if hit:
             sh('shell', 'input', 'tap', str(hit[1]), str(hit[2])); print('  tap', hit[0]); return True
-        if swipe: sh('shell', 'input', 'swipe', '540', '1700', '540', '700', '300')
+        if xml and k in (3, 7): print('   texts:', [html.unescape(t) for t in re.findall(r'text="([^"]+)"', xml)][:25])
+        if swipe:
+            size = re.search(r'(\d+)x(\d+)', sh('shell', 'wm', 'size'))
+            w, h = (int(size.group(1)), int(size.group(2))) if size else (1080, 1920)
+            sh('shell', 'input', 'swipe', str(w // 2), str(h * 3 // 4), str(w // 2), str(h // 3), '400')
         time.sleep(1.5)
     return False
 
